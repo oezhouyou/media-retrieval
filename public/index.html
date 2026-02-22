@@ -994,7 +994,9 @@ async function doImport() {
     html += '</div>';
 
     $('importResults').innerHTML = html;
-    btn.textContent = 'Done';
+    btn.disabled = false;
+    btn.textContent = 'Close';
+    btn.onclick = closeUploadModal;
 
     // Refresh artist list in the background
     if (window.location.hash === '' || window.location.hash === '#/' || window.location.hash === '#') {
