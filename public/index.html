@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Media Catalog</title>
+  <style>
+    /* ── Reset & Base ──────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --text: #1a1a2e;
+      --text-muted: #6b7280;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --border: #e5e7eb;
+      --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+      --shadow-md: 0 4px 12px rgba(0,0,0,.08), 0 2px 4px rgba(0,0,0,.04);
+      --radius: 10px;
+      --author: #2563eb;
+      --author-bg: #eff6ff;
+      --music: #7c3aed;
+      --music-bg: #f5f3ff;
+      --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ── Header ────────────────────────────────────────── */
+    header {
+      background: var(--text);
+      color: #fff;
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    header h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: -.02em;
+    }
+
+    header h1 span {
+      color: var(--accent);
+      font-weight: 400;
+    }
+
+    .header-status {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      font-size: .8rem;
+      color: #9ca3af;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+    }
+
+    .status-dot.error { background: #ef4444; }
+
+    /* ── Main Container ────────────────────────────────── */
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+
+    /* ── Breadcrumb / Back ─────────────────────────────── */
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      margin-bottom: 1.5rem;
+      font-size: .875rem;
+      color: var(--text-muted);
+    }
+
+    .breadcrumb a {
+      color: var(--accent);
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .breadcrumb a:hover { text-decoration: underline; }
+    .breadcrumb .sep { color: var(--border); }
+
+    /* ── Filter Bar ────────────────────────────────────── */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    .filter-bar h2 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -.03em;
+      flex: 1;
+    }
+
+    .filter-bar select {
+      padding: .5rem .75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      font-size: .875rem;
+      color: var(--text);
+      cursor: pointer;
+      outline: none;
+      transition: border-color .15s;
+    }
+
+    .filter-bar select:focus { border-color: var(--accent); }
+
+    .result-count {
+      font-size: .875rem;
+      color: var(--text-muted);
+    }
+
+    /* ── Cards Grid ────────────────────────────────────── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      cursor: pointer;
+      transition: box-shadow .2s, transform .15s;
+      display: flex;
+      flex-direction: column;
+      gap: .75rem;
+    }
+
+    .card:hover {
+      box-shadow: var(--shadow-md);
+      transform: translateY(-2px);
+    }
+
+    .card-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: -.01em;
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem;
+    }
+
+    /* ── Badges ────────────────────────────────────────── */
+    .badge {
+      display: inline-block;
+      padding: .2rem .6rem;
+      border-radius: 6px;
+      font-size: .75rem;
+      font-weight: 600;
+      letter-spacing: .02em;
+      text-transform: uppercase;
+    }
+
+    .badge-author {
+      background: var(--author-bg);
+      color: var(--author);
+    }
+
+    .badge-music {
+      background: var(--music-bg);
+      color: var(--music);
+    }
+
+    .media-count {
+      font-size: .8rem;
+      color: var(--text-muted);
+    }
+
+    /* ── Detail View ───────────────────────────────────── */
+    .detail-header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .detail-header h2 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -.03em;
+      margin-bottom: .5rem;
+    }
+
+    .detail-header .badge { margin-right: .5rem; }
+
+    .detail-meta {
+      margin-top: .75rem;
+      font-size: .8rem;
+      color: var(--text-muted);
+    }
+
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      font-size: .8rem;
+    }
+
+    /* ── Media List Items ──────────────────────────────── */
+    .media-list {
+      display: flex;
+      flex-direction: column;
+      gap: .5rem;
+    }
+
+    .media-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: box-shadow .2s, transform .15s;
+    }
+
+    .media-item:hover {
+      box-shadow: var(--shadow-md);
+      transform: translateY(-1px);
+    }
+
+    .media-item-info {
+      display: flex;
+      flex-direction: column;
+      gap: .25rem;
+    }
+
+    .media-item-name {
+      font-weight: 600;
+      font-size: 1rem;
+    }
+
+    .media-item-type {
+      font-size: .8rem;
+      color: var(--text-muted);
+    }
+
+    .media-item .arrow {
+      color: var(--border);
+      font-size: 1.2rem;
+      transition: color .15s;
+    }
+
+    .media-item:hover .arrow { color: var(--accent); }
+
+    /* ── Media Detail ──────────────────────────────────── */
+    .detail-fields {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .detail-row {
+      display: flex;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .detail-row:last-child { border-bottom: none; }
+
+    .detail-label {
+      width: 140px;
+      flex-shrink: 0;
+      font-size: .8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      padding-top: .1rem;
+    }
+
+    .detail-value {
+      flex: 1;
+      font-size: .95rem;
+    }
+
+    .detail-value a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .detail-value a:hover { text-decoration: underline; }
+
+    /* ── Loading & Error ───────────────────────────────── */
+    .loading {
+      text-align: center;
+      padding: 3rem;
+      color: var(--text-muted);
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 24px;
+      height: 24px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .6s linear infinite;
+      margin-bottom: .75rem;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      color: #991b1b;
+      text-align: center;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 3rem;
+      color: var(--text-muted);
+    }
+
+    /* ── Responsive ────────────────────────────────────── */
+    @media (max-width: 600px) {
+      header { padding: .75rem 1rem; }
+      main { padding: 1.25rem 1rem; }
+      .filter-bar h2 { font-size: 1.25rem; }
+      .grid { grid-template-columns: 1fr; }
+      .detail-row { flex-direction: column; gap: .25rem; }
+      .detail-label { width: auto; }
+    }
+
+    /* ── Upload Button ─────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .45rem .9rem;
+      border: none;
+      border-radius: 8px;
+      font-size: .85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s, transform .1s;
+    }
+
+    .btn:active { transform: scale(.97); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn-primary:disabled {
+      background: #9ca3af;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .btn-ghost:hover { background: var(--bg); }
+
+    /* ── Modal ─────────────────────────────────────────── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.45);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      animation: fadeIn .15s ease;
+    }
+
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border-radius: 12px;
+      width: 90%;
+      max-width: 520px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.2);
+      animation: slideUp .2s ease;
+    }
+
+    @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-header h3 {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 1.4rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      line-height: 1;
+      padding: .25rem;
+    }
+
+    .modal-close:hover { color: var(--text); }
+
+    .modal-body { padding: 1.5rem; }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: .75rem;
+      padding: 1rem 1.5rem;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ── File Drop Zone ────────────────────────────────── */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--accent);
+      background: #f0f0ff;
+    }
+
+    .drop-zone-icon {
+      font-size: 2rem;
+      margin-bottom: .5rem;
+      color: var(--text-muted);
+    }
+
+    .drop-zone-text {
+      font-size: .9rem;
+      color: var(--text-muted);
+    }
+
+    .drop-zone-text strong { color: var(--accent); }
+
+    .file-selected {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      padding: .75rem 1rem;
+      background: var(--bg);
+      border-radius: 8px;
+      margin-top: 1rem;
+      font-size: .85rem;
+    }
+
+    .file-selected .file-icon { font-size: 1.3rem; }
+
+    .file-selected .file-info { flex: 1; }
+
+    .file-selected .file-name { font-weight: 600; }
+
+    .file-selected .file-size { color: var(--text-muted); font-size: .8rem; }
+
+    .file-remove {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1.1rem;
+    }
+
+    .file-remove:hover { color: #ef4444; }
+
+    /* ── Import Results ────────────────────────────────── */
+    .import-results {
+      margin-top: 1rem;
+    }
+
+    .import-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .75rem;
+      margin-bottom: 1rem;
+    }
+
+    .stat-card {
+      background: var(--bg);
+      border-radius: 8px;
+      padding: .75rem 1rem;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .stat-label {
+      font-size: .75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: .03em;
+    }
+
+    .import-issues {
+      max-height: 180px;
+      overflow-y: auto;
+      font-size: .8rem;
+    }
+
+    .issue-item {
+      display: flex;
+      gap: .5rem;
+      padding: .4rem 0;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .issue-item:last-child { border-bottom: none; }
+
+    .issue-row-num {
+      flex-shrink: 0;
+      font-weight: 600;
+      color: #d97706;
+      min-width: 50px;
+    }
+
+    .import-success {
+      color: #16a34a;
+      font-weight: 600;
+      text-align: center;
+      padding: .5rem;
+    }
+
+    /* ── Transitions ───────────────────────────────────── */
+    #app { animation: fadeIn .25s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1><a href="#/" style="color:inherit;text-decoration:none">Media <span>Catalog</span></a></h1>
+  <div style="display:flex;align-items:center;gap:1rem">
+    <button class="btn btn-primary" onclick="openUploadModal()">&#8593; Import CSV</button>
+    <div class="header-status">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Connected</span>
+    </div>
+  </div>
+</header>
+
+<!-- Upload Modal -->
+<div class="modal-overlay" id="uploadModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Import CSV Data</h3>
+      <button class="modal-close" onclick="closeUploadModal()">&times;</button>
+    </div>
+    <div class="modal-body" id="uploadBody">
+      <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <div class="drop-zone-icon">&#128196;</div>
+        <div class="drop-zone-text">
+          <strong>Click to browse</strong> or drag &amp; drop<br>
+          CSV file with columns: full_name, artist_type, media_name, media_type
+        </div>
+      </div>
+      <input type="file" id="fileInput" accept=".csv" style="display:none">
+      <div id="filePreview"></div>
+      <div id="importResults"></div>
+    </div>
+    <div class="modal-footer" id="uploadFooter">
+      <button class="btn btn-ghost" onclick="closeUploadModal()">Cancel</button>
+      <button class="btn btn-primary" id="importBtn" onclick="doImport()" disabled>Import</button>
+    </div>
+  </div>
+</div>
+
+<main id="app">
+  <div class="loading"><div class="spinner"></div><div>Loading...</div></div>
+</main>
+
+<script>
+// ── API Helper ───────────────────────────────────────────
+async function api(path) {
+  const res = await fetch(`/api${path}`);
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.message || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+// ── State ────────────────────────────────────────────────
+let currentFilter = '';
+
+// ── Render Helpers ───────────────────────────────────────
+const $ = (id) => document.getElementById(id);
+const app = () => $('app');
+
+function badgeClass(type) {
+  return type === 'Author' ? 'badge-author' : 'badge-music';
+}
+
+function formatDate(iso) {
+  return new Date(iso).toLocaleDateString('en-US', {
+    year: 'numeric', month: 'short', day: 'numeric'
+  });
+}
+
+function loading() {
+  return '<div class="loading"><div class="spinner"></div><div>Loading...</div></div>';
+}
+
+function errorBox(msg) {
+  return `<div class="error-box">${msg}</div>`;
+}
+
+// ── View: Artist List ────────────────────────────────────
+async function renderArtists() {
+  app().innerHTML = loading();
+  try {
+    const query = currentFilter ? `?type=${encodeURIComponent(currentFilter)}` : '';
+    const { data, count } = await api(`/artists${query}`);
+
+    // Collect unique types for filter
+    const allData = currentFilter ? (await api('/artists')).data : data;
+    const types = [...new Set(allData.map(a => a.artistType))].sort();
+
+    let html = `
+      <div class="filter-bar">
+        <h2>Artists</h2>
+        <select id="typeFilter">
+          <option value="">All Types</option>
+          ${types.map(t => `<option value="${t}" ${t === currentFilter ? 'selected' : ''}>${t}</option>`).join('')}
+        </select>
+        <span class="result-count">${count} artist${count !== 1 ? 's' : ''}</span>
+      </div>
+    `;
+
+    if (data.length === 0) {
+      html += '<div class="empty">No artists found.</div>';
+    } else {
+      html += '<div class="grid">';
+      for (const a of data) {
+        html += `
+          <div class="card" onclick="navigate('artist/${a.id}')">
+            <div class="card-title">${esc(a.fullName)}</div>
+            <div class="card-meta">
+              <span class="badge ${badgeClass(a.artistType)}">${esc(a.artistType)}</span>
+              <span class="media-count">${a._count.media} item${a._count.media !== 1 ? 's' : ''}</span>
+            </div>
+          </div>
+        `;
+      }
+      html += '</div>';
+    }
+
+    app().innerHTML = html;
+    $('typeFilter').addEventListener('change', (e) => {
+      currentFilter = e.target.value;
+      renderArtists();
+    });
+  } catch (err) {
+    app().innerHTML = errorBox(`Failed to load artists: ${esc(err.message)}`);
+  }
+}
+
+// ── View: Artist Detail ──────────────────────────────────
+async function renderArtist(id) {
+  app().innerHTML = loading();
+  try {
+    const { data: artist } = await api(`/artists/${id}`);
+
+    let html = `
+      <div class="breadcrumb">
+        <a href="#/">Artists</a>
+        <span class="sep">/</span>
+        <span>${esc(artist.fullName)}</span>
+      </div>
+      <div class="detail-header">
+        <h2>${esc(artist.fullName)}</h2>
+        <span class="badge ${badgeClass(artist.artistType)}">${esc(artist.artistType)}</span>
+        <div class="detail-meta">Added ${formatDate(artist.createdAt)}</div>
+      </div>
+      <div class="section-title">Media (${artist.media.length})</div>
+    `;
+
+    if (artist.media.length === 0) {
+      html += '<div class="empty">No media items.</div>';
+    } else {
+      html += '<div class="media-list">';
+      for (const m of artist.media) {
+        html += `
+          <div class="media-item" onclick="navigate('media/${m.id}')">
+            <div class="media-item-info">
+              <div class="media-item-name">${esc(m.mediaName)}</div>
+              <div class="media-item-type">${esc(m.mediaType)}</div>
+            </div>
+            <span class="arrow">&#8250;</span>
+          </div>
+        `;
+      }
+      html += '</div>';
+    }
+
+    app().innerHTML = html;
+  } catch (err) {
+    app().innerHTML = `
+      <div class="breadcrumb"><a href="#/">Artists</a></div>
+      ${errorBox(`Failed to load artist: ${esc(err.message)}`)}
+    `;
+  }
+}
+
+// ── View: Media Detail ───────────────────────────────────
+async function renderMedia(id) {
+  app().innerHTML = loading();
+  try {
+    const { data: media } = await api(`/media/${id}`);
+
+    const html = `
+      <div class="breadcrumb">
+        <a href="#/">Artists</a>
+        <span class="sep">/</span>
+        <a href="#/artist/${media.artist.id}">${esc(media.artist.fullName)}</a>
+        <span class="sep">/</span>
+        <span>${esc(media.mediaName)}</span>
+      </div>
+      <div class="detail-header">
+        <h2>${esc(media.mediaName)}</h2>
+        <span class="badge ${badgeClass(media.artist.artistType)}">${esc(media.mediaType)}</span>
+      </div>
+      <div class="section-title">Details</div>
+      <div class="detail-fields">
+        <div class="detail-row">
+          <div class="detail-label">Title</div>
+          <div class="detail-value">${esc(media.mediaName)}</div>
+        </div>
+        <div class="detail-row">
+          <div class="detail-label">Type</div>
+          <div class="detail-value">${esc(media.mediaType)}</div>
+        </div>
+        <div class="detail-row">
+          <div class="detail-label">Artist</div>
+          <div class="detail-value"><a href="#/artist/${media.artist.id}">${esc(media.artist.fullName)}</a></div>
+        </div>
+        <div class="detail-row">
+          <div class="detail-label">Artist Type</div>
+          <div class="detail-value">${esc(media.artist.artistType)}</div>
+        </div>
+        <div class="detail-row">
+          <div class="detail-label">Added</div>
+          <div class="detail-value">${formatDate(media.createdAt)}</div>
+        </div>
+        <div class="detail-row">
+          <div class="detail-label">Updated</div>
+          <div class="detail-value">${formatDate(media.updatedAt)}</div>
+        </div>
+        <div class="detail-row">
+          <div class="detail-label">ID</div>
+          <div class="detail-value" style="font-family:monospace;font-size:.85rem;color:var(--text-muted)">${media.id}</div>
+        </div>
+      </div>
+    `;
+
+    app().innerHTML = html;
+  } catch (err) {
+    app().innerHTML = `
+      <div class="breadcrumb"><a href="#/">Artists</a></div>
+      ${errorBox(`Failed to load media: ${esc(err.message)}`)}
+    `;
+  }
+}
+
+// ── Router ───────────────────────────────────────────────
+function navigate(path) {
+  window.location.hash = `/${path}`;
+}
+
+function route() {
+  const hash = window.location.hash.slice(1) || '/';
+  const artistMatch = hash.match(/^\/artist\/(.+)$/);
+  const mediaMatch = hash.match(/^\/media\/(.+)$/);
+
+  if (artistMatch) {
+    renderArtist(artistMatch[1]);
+  } else if (mediaMatch) {
+    renderMedia(mediaMatch[1]);
+  } else {
+    renderArtists();
+  }
+}
+
+// ── Escape HTML ──────────────────────────────────────────
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = String(str);
+  return d.innerHTML;
+}
+
+// ── Health Check ─────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const res = await fetch('/health');
+    const data = await res.json();
+    const dot = $('statusDot');
+    const txt = $('statusText');
+    if (data.status === 'ok') {
+      dot.className = 'status-dot';
+      txt.textContent = 'Connected';
+    } else {
+      dot.className = 'status-dot error';
+      txt.textContent = 'DB Disconnected';
+    }
+  } catch {
+    $('statusDot').className = 'status-dot error';
+    $('statusText').textContent = 'Offline';
+  }
+}
+
+// ── Upload Modal ─────────────────────────────────────────
+let selectedFile = null;
+let selectedContent = null;
+
+function openUploadModal() {
+  selectedFile = null;
+  selectedContent = null;
+  $('fileInput').value = '';
+  $('filePreview').innerHTML = '';
+  $('importResults').innerHTML = '';
+  $('importBtn').disabled = true;
+  $('importBtn').textContent = 'Import';
+  $('uploadModal').classList.add('open');
+}
+
+function closeUploadModal() {
+  $('uploadModal').classList.remove('open');
+}
+
+function showFilePreview(file) {
+  const sizeKB = (file.size / 1024).toFixed(1);
+  $('filePreview').innerHTML = `
+    <div class="file-selected">
+      <span class="file-icon">&#128196;</span>
+      <div class="file-info">
+        <div class="file-name">${esc(file.name)}</div>
+        <div class="file-size">${sizeKB} KB</div>
+      </div>
+      <button class="file-remove" onclick="clearFile()" title="Remove">&times;</button>
+    </div>
+  `;
+}
+
+function clearFile() {
+  selectedFile = null;
+  selectedContent = null;
+  $('fileInput').value = '';
+  $('filePreview').innerHTML = '';
+  $('importBtn').disabled = true;
+  $('importResults').innerHTML = '';
+}
+
+function handleFile(file) {
+  if (!file || !file.name.endsWith('.csv')) {
+    $('importResults').innerHTML = '<div class="error-box" style="margin-top:1rem">Please select a .csv file</div>';
+    return;
+  }
+  selectedFile = file;
+  showFilePreview(file);
+  $('importResults').innerHTML = '';
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    selectedContent = e.target.result;
+    $('importBtn').disabled = false;
+  };
+  reader.onerror = () => {
+    $('importResults').innerHTML = '<div class="error-box" style="margin-top:1rem">Failed to read file</div>';
+  };
+  reader.readAsText(file);
+}
+
+// File input change
+$('fileInput')?.addEventListener('change', (e) => {
+  if (e.target.files.length > 0) handleFile(e.target.files[0]);
+});
+
+// Drag & drop
+const dropZone = $('dropZone');
+if (dropZone) {
+  dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('dragover'); });
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+  });
+}
+
+// Close modal on overlay click
+$('uploadModal')?.addEventListener('click', (e) => {
+  if (e.target === $('uploadModal')) closeUploadModal();
+});
+
+async function doImport() {
+  if (!selectedContent) return;
+
+  const btn = $('importBtn');
+  btn.disabled = true;
+  btn.textContent = 'Importing...';
+  $('importResults').innerHTML = '<div class="loading" style="padding:1rem"><div class="spinner"></div><div>Processing CSV...</div></div>';
+
+  try {
+    const res = await fetch('/api/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: selectedContent }),
+    });
+
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.message || `HTTP ${res.status}`);
+    }
+
+    const { data, message } = await res.json();
+
+    let html = '<div class="import-results">';
+    html += `<div class="import-success">${esc(message)}</div>`;
+    html += '<div class="import-stats">';
+    html += `<div class="stat-card"><div class="stat-value">${data.artists.created}</div><div class="stat-label">Artists Created</div></div>`;
+    html += `<div class="stat-card"><div class="stat-value">${data.media.created}</div><div class="stat-label">Media Created</div></div>`;
+    html += `<div class="stat-card"><div class="stat-value">${data.artists.skipped}</div><div class="stat-label">Artists Skipped</div></div>`;
+    html += `<div class="stat-card"><div class="stat-value">${data.media.skipped}</div><div class="stat-label">Media Skipped</div></div>`;
+    html += '</div>';
+
+    if (data.issues.length > 0) {
+      html += `<div class="section-title" style="margin-top:.5rem">Data Quality Issues (${data.issues.length})</div>`;
+      html += '<div class="import-issues">';
+      for (const issue of data.issues) {
+        html += `<div class="issue-item"><span class="issue-row-num">Row ${issue.row}</span><span>${esc(issue.field)}: ${esc(issue.issue)}</span></div>`;
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+
+    $('importResults').innerHTML = html;
+    btn.textContent = 'Done';
+
+    // Refresh artist list in the background
+    if (window.location.hash === '' || window.location.hash === '#/' || window.location.hash === '#') {
+      renderArtists();
+    }
+  } catch (err) {
+    $('importResults').innerHTML = `<div class="error-box" style="margin-top:1rem">Import failed: ${esc(err.message)}</div>`;
+    btn.disabled = false;
+    btn.textContent = 'Retry';
+  }
+}
+
+// ── Init ─────────────────────────────────────────────────
+window.addEventListener('hashchange', route);
+window.addEventListener('load', () => {
+  checkHealth();
+  route();
+});
+</script>
+
+</body>
+</html>

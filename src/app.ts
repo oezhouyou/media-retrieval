@@ -1,4 +1,5 @@
 import express, { Request, Response } from 'express';
+import path from 'path';
 import { requestLogger } from './middleware/requestLogger';
 import { errorHandler } from './middleware/errorHandler';
 import apiRoutes from './routes/index';
@@ -10,6 +11,14 @@ export function createApp() {
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   app.use(requestLogger);
+
+  // Serve frontend static files
+  app.use(express.static(path.join(__dirname, '../public')));
+
+  // Root — serve SPA
+  app.get('/', (_req: Request, res: Response) => {
+    res.sendFile(path.join(__dirname, '../public/index.html'));
+  });
 
   // Health check
   app.get('/health', async (_req: Request, res: Response) => {
