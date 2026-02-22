@@ -9,8 +9,10 @@ REST API microservice for managing a media catalog of artists and their works. B
 - **Database:** PostgreSQL 16 (Docker)
 - **ORM:** Prisma 7 with `@prisma/adapter-pg`
 - **Validation:** Zod 4
-- **Logging:** Pino (structured JSON)
+- **Security:** Helmet, CORS, rate limiting
+- **Logging:** Pino (structured JSON with request correlation IDs)
 - **Testing:** Jest + Supertest
+- **Containerization:** Docker multi-stage build
 
 ## Quick Start
 
@@ -20,6 +22,12 @@ REST API microservice for managing a media catalog of artists and their works. B
 cp .env.example .env    # configure if needed
 make setup              # install deps, start DB, migrate, seed
 make dev                # start server on http://localhost:3000
+```
+
+Or run fully containerized:
+
+```bash
+docker compose --profile full up --build
 ```
 
 ## Available Commands
@@ -46,11 +54,13 @@ make clean              Remove build artifacts and node_modules
 
 | Method | Path | Description |
 |--------|------|-------------|
+| `GET` | `/` | Frontend UI (SPA) |
 | `GET` | `/health` | Health check with DB connectivity status |
 | `GET` | `/api/artists` | List all artists (optional `?type=` filter) |
 | `GET` | `/api/artists/:id` | Get artist details with all media |
 | `GET` | `/api/artists/:id/media` | Get all media for a specific artist |
 | `GET` | `/api/media/:id` | Get a single media item with artist info |
+| `POST` | `/api/upload` | Import CSV data (JSON body: `{ content: "..." }`) |
 
 ### Example Requests
 
@@ -66,6 +76,11 @@ curl http://localhost:3000/api/artists/<uuid>/media
 
 # Get a single media item
 curl http://localhost:3000/api/media/<uuid>
+
+# Import CSV data
+curl -X POST http://localhost:3000/api/upload \
+  -H "Content-Type: application/json" \
+  -d '{"content":"full_name,artist_type,media_name,media_type\nTest,Author,Book,Book"}'
 ```
 
 ### Response Format
@@ -85,6 +100,18 @@ Single-resource endpoints return:
 }
 ```
 
+Upload endpoint returns:
+```json
+{
+  "data": {
+    "artists": { "created": 8, "skipped": 24 },
+    "media": { "created": 30, "skipped": 2 },
+    "issues": [...]
+  },
+  "message": "Imported 8 artists and 30 media items"
+}
+```
+
 Error responses:
 ```json
 {
@@ -92,6 +119,16 @@ Error responses:
   "message": "Artist with id '...' not found"
 }
 ```
+
+## Security
+
+The API includes production-grade security middleware:
+
+- **Helmet** — sets security headers (X-Content-Type-Options, X-Frame-Options, etc.)
+- **CORS** — cross-origin resource sharing with sensible defaults
+- **Rate limiting** — 100 requests per 15 minutes per IP on `/api` routes
+- **Body size limits** — 1MB max for JSON and URL-encoded payloads
+- **Request tracing** — every response includes `x-request-id` for correlation
 
 ## Database Schema
 
@@ -119,7 +156,16 @@ UNIQUE(full_name, artist_type)
 
 ## CSV Data Ingestion
 
-The seed script (`make seed`) parses `reference/media.csv` and handles these data quality issues:
+Both the seed script (`make seed`) and the upload API (`POST /api/upload`) share the same 4-pass import pipeline:
+
+| Pass | Action |
+|------|--------|
+| 1. Normalize | Trim whitespace, log what was cleaned |
+| 2. Dedup | Detect exact and case-inconsistent duplicates |
+| 3. Upsert artists | Create or match artists by `(name, type)` |
+| 4. Upsert media | Create or match media by `(name, artist_id)` |
+
+Data quality issues detected:
 
 | Issue | Example | Resolution |
 |-------|---------|------------|
@@ -128,34 +174,47 @@ The seed script (`make seed`) parses `reference/media.csv` and handles these dat
 | Case-inconsistent duplicate | `"The Wall"` vs `"The wall"` | First occurrence wins |
 | Exact duplicate | `"Physical Graffiti"` x2 | Skipped via upsert |
 
-All issues are logged as structured warnings during ingestion. The seed script is **idempotent** — safe to re-run at any time without creating duplicates.
+All issues are logged as structured warnings. The import is **idempotent** — safe to re-run without creating duplicates.
 
-## Database Inspection
+## Environment Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `NODE_ENV` | `development` | `development`, `test`, or `production` |
+| `PORT` | `3000` | Server port (1–65535) |
+| `LOG_LEVEL` | `info` | `trace`, `debug`, `info`, `warn`, `error`, `fatal` |
+| `DATABASE_URL` | — | PostgreSQL connection string (required) |
+| `DB_USER` | `media_user` | Docker Compose Postgres user |
+| `DB_PASSWORD` | `media_pass` | Docker Compose Postgres password |
+| `DB_NAME` | `media_catalog` | Docker Compose Postgres database |
+| `DB_PORT` | `5432` | Docker Compose Postgres port |
+| `CSV_PATH` | `./reference/media.csv` | Path to seed CSV file |
+
+## Docker Deployment
+
+### Development (DB only)
 
 ```bash
-# Interactive psql shell
-make db-psql
-
-# Example queries:
-SELECT * FROM artists ORDER BY full_name;
-
-SELECT a.full_name, a.artist_type, m.media_name, m.media_type
-FROM media m JOIN artists a ON m.artist_id = a.id
-ORDER BY a.full_name, m.media_name;
-
-SELECT a.full_name, COUNT(m.id) as media_count
-FROM artists a LEFT JOIN media m ON m.artist_id = a.id
-GROUP BY a.id, a.full_name ORDER BY media_count DESC;
+docker compose up -d          # start PostgreSQL
+make migrate                  # run migrations
+make seed                     # seed data
+make dev                      # start Node.js dev server
 ```
 
-Or use **Prisma Studio** for a GUI: `make db-studio`
+### Full stack (app + DB)
+
+```bash
+docker compose --profile full up --build
+```
+
+The `full` profile builds the API from the multi-stage `Dockerfile` and starts it alongside PostgreSQL. The app waits for the database health check before starting.
 
 ## Project Structure
 
 ```
 src/
-  server.ts               Entry point with graceful shutdown
-  app.ts                  Express app factory (createApp pattern)
+  server.ts               Entry point with graceful shutdown + startup DB check
+  app.ts                  Express app factory with security middleware
   config/
     index.ts              Zod-validated environment config
     database.ts           Prisma client singleton with pg adapter
@@ -163,39 +222,51 @@ src/
     index.ts              Route mounting (/api prefix)
     artists.routes.ts     Artist endpoints
     media.routes.ts       Media endpoints
+    upload.routes.ts      CSV upload endpoint
   controllers/
     artists.controller.ts HTTP layer — params, validation, response
     media.controller.ts
+    upload.controller.ts  CSV upload with Zod validation
   services/
     artists.service.ts    Business logic and database queries
     media.service.ts
+    csv.service.ts        4-pass CSV import pipeline (shared by seed + API)
   middleware/
-    errorHandler.ts       Centralized error handling (Zod, Prisma, AppError)
-    requestLogger.ts      Structured request/response logging
+    errorHandler.ts       Centralized error handling (Zod, CSV, Prisma, AppError)
+    requestId.ts          x-request-id correlation ID generation
+    requestLogger.ts      Structured request/response logging with log levels
   utils/
     logger.ts             Pino logger singleton
     errors.ts             AppError class hierarchy
   seed/
-    index.ts              CSV parsing, normalization, dedup, upsert
+    index.ts              CLI seed script (delegates to csv.service)
+public/
+  index.html              Frontend SPA (vanilla HTML/CSS/JS)
 prisma/
   schema.prisma           Data model definition
   migrations/             Auto-generated SQL migrations
 tests/
   setup.ts                Test data seeding and teardown
   integration/
-    artists.test.ts       Artist endpoint tests (9 tests)
-    media.test.ts         Media, health, and 404 tests (5 tests)
+    artists.test.ts       Artist endpoint tests
+    media.test.ts         Media, health, and 404 tests
+    upload.test.ts        CSV upload tests (validation, data quality, idempotency)
+    errorHandler.test.ts  Security headers, CORS, error format tests
+Dockerfile                Multi-stage production build
+docker-compose.yml        PostgreSQL + optional app container
+Makefile                  Development commands
 ```
 
 ## Architecture
 
 ```
-Request → Express → requestLogger → Router → Controller → Service → Prisma → PostgreSQL
-                                                  ↓ (on error)
-                                          errorHandler middleware
+Request → helmet → cors → json parser → requestId → requestLogger
+       → rateLimit (API only) → Router → Controller → Service → Prisma → PostgreSQL
+                                              ↓ (on error)
+                                      errorHandler middleware
 ```
 
 - **Controllers** handle HTTP concerns only: extract params, validate with Zod, call services, send responses.
 - **Services** contain business logic and database queries. No HTTP awareness.
-- **Middleware** handles cross-cutting concerns: logging, error translation.
+- **Middleware** handles cross-cutting concerns: security, tracing, logging, error translation.
 - **`createApp()` factory** — the Express app is created via a function (not a module-level singleton), enabling Supertest to instantiate fresh instances for testing.

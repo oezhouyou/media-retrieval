@@ -17,5 +17,22 @@ services:
       timeout: 5s
       retries: 10
 
+  app:
+    build: .
+    container_name: media_catalog_api
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      LOG_LEVEL: info
+      DATABASE_URL: "postgresql://${DB_USER:-media_user}:${DB_PASSWORD:-media_pass}@postgres:5432/${DB_NAME:-media_catalog}?schema=public"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+      - full
+
 volumes:
   postgres_data:

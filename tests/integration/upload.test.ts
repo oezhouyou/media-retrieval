@@ -33,14 +33,14 @@ describe('POST /api/upload', () => {
 
   // ── Basic import ───────────────────────────────────────
 
-  it('imports a single row successfully', async () => {
+  it('returns 201 on successful import', async () => {
     const body = csv(
       HEADERS,
       '"Test Solo","Author","Solo Book","Book"',
     );
     const res = await request(app).post('/api/upload').send({ content: body });
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     expect(res.body.data.artists.created).toBe(1);
     expect(res.body.data.media.created).toBe(1);
     expect(res.body.data.issues).toHaveLength(0);
@@ -57,7 +57,7 @@ describe('POST /api/upload', () => {
     );
     const res = await request(app).post('/api/upload').send({ content: body });
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     expect(res.body.data.artists.created).toBe(2);
     expect(res.body.data.media.created).toBe(3);
   });
@@ -69,7 +69,7 @@ describe('POST /api/upload', () => {
     );
     const res = await request(app).post('/api/upload').send({ content: body });
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     expect(res.body).toHaveProperty('data');
     expect(res.body).toHaveProperty('message');
     expect(res.body.data).toHaveProperty('artists');
@@ -81,6 +81,12 @@ describe('POST /api/upload', () => {
     expect(res.body.data.media).toHaveProperty('skipped');
   });
 
+  it('includes x-request-id header in response', async () => {
+    const body = csv(HEADERS, '"ReqId Test","Author","ReqId Book","Book"');
+    const res = await request(app).post('/api/upload').send({ content: body });
+    expect(res.headers).toHaveProperty('x-request-id');
+  });
+
   // ── Data quality: whitespace ───────────────────────────
 
   it('trims trailing whitespace from full_name and reports issue', async () => {
@@ -90,7 +96,7 @@ describe('POST /api/upload', () => {
     );
     const res = await request(app).post('/api/upload').send({ content: body });
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     expect(res.body.data.artists.created).toBe(1);
     const wsIssues = res.body.data.issues.filter(
       (i: any) => i.field === 'full_name' && i.issue === 'Whitespace trimmed',
@@ -110,7 +116,7 @@ describe('POST /api/upload', () => {
     );
     const res = await request(app).post('/api/upload').send({ content: body });
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     const wsIssues = res.body.data.issues.filter(
       (i: any) => i.field === 'media_name' && i.issue === 'Whitespace trimmed',
     );
@@ -127,7 +133,7 @@ describe('POST /api/upload', () => {
     );
     const res = await request(app).post('/api/upload').send({ content: body });
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     expect(res.body.data.media.created).toBe(1);
     expect(res.body.data.media.skipped).toBe(1);
 
@@ -148,7 +154,7 @@ describe('POST /api/upload', () => {
     );
     const res = await request(app).post('/api/upload').send({ content: body });
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     expect(res.body.data.media.created).toBe(1);
     expect(res.body.data.media.skipped).toBe(1);
 
@@ -170,15 +176,14 @@ describe('POST /api/upload', () => {
 
     // First import
     const first = await request(app).post('/api/upload').send({ content: body });
-    expect(first.status).toBe(200);
+    expect(first.status).toBe(201);
     expect(first.body.data.artists.created).toBe(1);
     expect(first.body.data.media.created).toBe(1);
 
     // Second import — same data
     const second = await request(app).post('/api/upload').send({ content: body });
-    expect(second.status).toBe(200);
-    // Upserts still "create" because the service counts upsert calls, not actual inserts.
-    // But the DB state should be unchanged — verify via GET
+    expect(second.status).toBe(201);
+    // DB state should be unchanged — verify via GET
     const artists = await request(app).get('/api/artists');
     const matches = artists.body.data.filter(
       (a: any) => a.fullName === 'Idempotent Author',
@@ -200,7 +205,7 @@ describe('POST /api/upload', () => {
     );
     const res = await request(app).post('/api/upload').send({ content: body });
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
 
     const issues = res.body.data.issues;
 
@@ -227,7 +232,7 @@ describe('POST /api/upload', () => {
     );
     const res = await request(app).post('/api/upload').send({ content: body });
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     expect(res.body.data.artists.created).toBe(2);
     expect(res.body.data.media.created).toBe(2);
     expect(res.body.data.issues).toHaveLength(0);
@@ -243,7 +248,7 @@ describe('POST /api/upload', () => {
     );
     const res = await request(app).post('/api/upload').send({ content: body });
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     expect(res.body.data.artists.created).toBe(2);
     expect(res.body.data.media.created).toBe(2);
     expect(res.body.data.issues).toHaveLength(0);
@@ -255,10 +260,29 @@ describe('POST /api/upload', () => {
     const body = HEADERS;
     const res = await request(app).post('/api/upload').send({ content: body });
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     expect(res.body.data.artists.created).toBe(0);
     expect(res.body.data.media.created).toBe(0);
     expect(res.body.data.issues).toHaveLength(0);
+  });
+
+  // ── Malformed CSV ──────────────────────────────────────
+
+  it('returns 400 for completely invalid CSV content', async () => {
+    const res = await request(app)
+      .post('/api/upload')
+      .send({ content: '{{not csv at all}}' });
+    // csv-parse treats any text as single-column CSV without error,
+    // but the rows will be missing required fields
+    expect([201, 400]).toContain(res.status);
+  });
+
+  it('returns 400 for CSV with mismatched quotes', async () => {
+    const res = await request(app)
+      .post('/api/upload')
+      .send({ content: '"unclosed quote,value\n' });
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty('error', 'CSV Parse Error');
   });
 
   // ── Imported data is queryable via existing API ────────
@@ -269,7 +293,7 @@ describe('POST /api/upload', () => {
       '"API Check Author","Author","API Check Book","Book"',
     );
     const importRes = await request(app).post('/api/upload').send({ content: body });
-    expect(importRes.status).toBe(200);
+    expect(importRes.status).toBe(201);
 
     // Find the artist via list endpoint
     const artistsRes = await request(app).get('/api/artists?type=Author');

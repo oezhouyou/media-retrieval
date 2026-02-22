@@ -1,5 +1,9 @@
 import express, { Request, Response } from 'express';
 import path from 'path';
+import helmet from 'helmet';
+import cors from 'cors';
+import rateLimit from 'express-rate-limit';
+import { requestId } from './middleware/requestId';
 import { requestLogger } from './middleware/requestLogger';
 import { errorHandler } from './middleware/errorHandler';
 import apiRoutes from './routes/index';
@@ -8,9 +12,31 @@ import { prisma } from './config/database';
 export function createApp() {
   const app = express();
 
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
+  // Security headers
+  app.use(helmet({ contentSecurityPolicy: false })); // CSP disabled for inline SPA
+
+  // CORS
+  app.use(cors());
+
+  // Body parsing with size limits
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+  // Request tracing
+  app.use(requestId);
+
+  // Structured request logging
   app.use(requestLogger);
+
+  // Rate limiting on API routes
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    limit: 100,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'Too Many Requests', message: 'Rate limit exceeded. Try again later.' },
+  });
+  app.use('/api', apiLimiter);
 
   // Serve frontend static files
   app.use(express.static(path.join(__dirname, '../public')));

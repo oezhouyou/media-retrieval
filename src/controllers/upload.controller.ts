@@ -11,7 +11,7 @@ export async function uploadCsv(req: Request, res: Response, next: NextFunction)
     const { content } = uploadSchema.parse(req.body);
     const result = await importCsv(content);
 
-    res.json({
+    res.status(201).json({
       data: result,
       message: `Imported ${result.artists.created} artists and ${result.media.created} media items`,
     });

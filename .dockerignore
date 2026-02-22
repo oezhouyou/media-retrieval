@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.local
+.env.*.local
+.git/
+.gitignore
+.claude/
+*.log
+*.md
+tests/
+jest.config.ts
+tsconfig.test.json
+.DS_Store
+Thumbs.db
