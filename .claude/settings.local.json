@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node --version:*)",
+      "Bash(npm:*)",
+      "Bash(docker --version:*)",
+      "Bash(psql:*)",
+      "Bash(nvm ls:*)",
+      "Bash(fnm ls:*)",
+      "Bash(nvm install:*)",
+      "Bash(nvm list:*)",
+      "Bash(nvm use:*)",
+      "Bash(npx prisma init:*)",
+      "Bash(node -e:*)",
+      "Bash(docker compose:*)",
+      "Bash(docker exec:*)",
+      "Bash(npx prisma migrate dev:*)",
+      "Bash(npx prisma generate:*)",
+      "Bash(npx tsx:*)",
+      "Bash(ls:*)",
+      "Bash(curl:*)",
+      "Bash(python3:*)",
+      "Bash(echo:*)",
+      "Bash(netstat:*)",
+      "Bash(taskkill:*)",
+      "Bash(npx jest --runInBand)",
+      "Bash(npx jest:*)",
+      "Bash(make help:*)"
+    ]
+  }
+}

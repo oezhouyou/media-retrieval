@@ -1,0 +1,35 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Artist {
+  id         String   @id @default(uuid())
+  fullName   String   @map("full_name")
+  artistType String   @map("artist_type")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  media Media[]
+
+  @@unique([fullName, artistType])
+  @@map("artists")
+}
+
+model Media {
+  id        String   @id @default(uuid())
+  mediaName String   @map("media_name")
+  mediaType String   @map("media_type")
+  artistId  String   @map("artist_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  artist Artist @relation(fields: [artistId], references: [id], onDelete: Cascade)
+
+  @@unique([mediaName, artistId])
+  @@map("media")
+}
